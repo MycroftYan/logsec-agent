@@ -228,7 +228,7 @@ logsec-agent/
 | 3 | C | 提示词要求固定输出"战术判断 + 置信度 + 证据 uid" | `logsec/prompts.py`，开关 `ENABLE_ANSWER_FORMAT` | 分析 3 个不同案件，输出都符合格式 |
 | 3 | B | 整理 8 个战术的中文说明和典型日志迹象（给 `lookup_tactic` 用），把示例题扩到 10 道 | `data/attack_tactics.json`（新建）、`eval/questions.json` | C 的工具能读到；题目覆盖至少 5 种战术 |
 | 4 | D | 用 `ContextConfig` 配自动压缩和工具结果截断，做开/关对比 | `logsec/context.py`，开关 `ENABLE_CONTEXT_MANAGEMENT` | 一张对比表（轮数、token、回答是否正确）；能指出压缩发生在哪一轮 |
-| 5 | D | 接 `AgenticMemoryMiddleware` 长期记忆；规定记什么（已确认的结论、常见误报）、不记什么 | `logsec/memory.py`、`logsec/agent.py`，开关 `ENABLE_MEMORY` | 重启 `chat.py` 后还记得上次的结论；`memory/` 下的文件内容符合规定 |
+| 5 | D | 接 `AgenticMemoryMiddleware` 长期记忆；笔记格式照设计文档 6.5.1（借 ZettelForge：一条一文件 + frontmatter + 别名表 + 带 evidence uid），只记"已确认的结论、常见误报" | `logsec/memory.py`、`logsec/agent.py`，开关 `ENABLE_MEMORY` | 重启 `chat.py` 后还记得上次的结论；`memory/Memory/` 下的文件符合 6.5.1 格式；第二次分析同一案件 token 明显下降 |
 | 5 | B | 整理"常见误报"清单（哪些看着可疑其实正常），作为记忆的种子内容 | 写在 `logsec/memory.py` 的说明或单独的 md | D 能用上 |
 | 6 | D | 证据校验中间件：检查回答里引用的 uid 是否真实存在 | `logsec/evidence.py`，开关 `ENABLE_EVIDENCE_CHECK` | 不调模型的测试能抓出假 uid（如 `E99999`）；演示一次校验提示 |
 | 6 | D | 网页界面 / 全屏界面 / 调用轨迹导出（三选一） | `logsec/ui.py`，开关 `ENABLE_FANCY_UI` | `chat.py` 打开新界面，能看到每次工具调用 |
