@@ -1,4 +1,4 @@
-"""手写一个通用 ReAct 循环（不依赖任何 Agent 框架，约 140 行）。
+"""手写一个通用 ReAct 循环（不依赖任何 Agent 框架，215 行（含注释））。
 
 ReAct = Reasoning + Acting。循环就四步：
 
