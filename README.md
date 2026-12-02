@@ -164,6 +164,8 @@ logsec-agent/
 │   ├── demo-case000-ssh.log     上面那次对话的原始终端输出
 │   ├── demo-chat.md             多轮对话实测（追问时复用上文）
 │   └── 测试数据说明.md          两份数据的来源、规模与局限
+├── examples/            教学用最小实现（不参与主流程）
+│   └── react_loop.py    手写 ReAct 循环，约 140 行，工具是计算 / 时间 / 统计
 ├── logsec/              agent 本体
 │   ├── agent.py         组装 agent：模型 + 工具 + 提示词 + 组件
 │   ├── tools.py         3 个只读日志工具（已完成）
