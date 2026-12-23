@@ -24,7 +24,7 @@ async def chat(api_key: str | None = None, model_name: str | None = None, max_it
     print("=" * 64)
     print("日志安全分析 agent · 多轮对话")
     print(f"  模型：{model_name or config.MODEL_NAME}    key 来源：{key_source(api_key)}")
-    print("  本次运行内会记住前面聊过的内容（关掉程序就忘了；跨会话记忆是第 5 周的组件）")
+    print("  长期记忆开启，明确说“请记住”才保存核实过的事实。" if config.ENABLE_MEMORY else "  只保留本次对话。")
     print('  示例：case_010 里发生了什么可疑行为？ / case_000 里有没有暴力破解？')
     print("  输入 exit 或 Ctrl+D 退出；回答过程中按 Ctrl+C 可打断当前回答")
     print("=" * 64)
@@ -57,6 +57,8 @@ def main() -> None:
         asyncio.run(
             chat(api_key=args.api_key, model_name=args.model, max_iters=args.max_iters)
         )
+    except KeyboardInterrupt:
+        print("\n已退出。")
     except (SetupError, NotDoneYet) as e:
         print(e)
         sys.exit(2)

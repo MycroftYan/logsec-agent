@@ -83,24 +83,36 @@ def build_agent(
         raise SetupError("找不到数据库 data/logsec.db，请先运行：python scripts/build_db.py")
 
     middlewares = []
+    tools = build_tools()
+    state = memory = monitor = None
+    model = build_model(api_key, model_name)
     if config.ENABLE_MEMORY:  # 第 5 周
         from logsec.memory import make_memory_middleware
-        middlewares.append(make_memory_middleware())
+        memory = make_memory_middleware()
+        tools.extend(memory.file_tools)
+        state = memory.make_state()
+        middlewares.append(memory)
     if config.ENABLE_EVIDENCE_CHECK:  # 第 6 周
         from logsec.evidence import make_evidence_middleware
         middlewares.append(make_evidence_middleware())
 
     context_config = None  # None = 用 AgentScope 的默认设置
     if config.ENABLE_CONTEXT_MANAGEMENT:  # 第 4 周
-        from logsec.context import make_context_config
+        from logsec.context import ContextMonitor, make_context_config
         context_config = make_context_config()
+        monitor = ContextMonitor()
+        middlewares.append(monitor)
 
-    return Agent(
+    agent = Agent(
         name="LogSec",
         system_prompt=build_system_prompt(),
-        model=build_model(api_key, model_name),
-        toolkit=Toolkit(tools=build_tools()),
+        model=model,
+        state=state,
+        toolkit=Toolkit(tools=tools),
         middlewares=middlewares,
         context_config=context_config,
         react_config=ReActConfig(max_iters=max_iters or config.MAX_ITERS),
     )
+    agent.logsec_memory = memory
+    agent.logsec_monitor = monitor
+    return agent

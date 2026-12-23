@@ -1,31 +1,81 @@
-"""【第 6 周 · 同学 D】证据校验 —— 目前只有占位，需要你来实现。
+"""第 6 周：只读核验引用。存在不代表证据支持推断，不自动重跑模型。"""
+import re
+import sqlite3
+from contextlib import closing
+from uuid import uuid4
 
-背景：
-  系统提示词要求"每个结论都引用事件 uid"，但模型仍可能编造一个不存在的 uid。
-  我们用 AgentScope 的"中间件"在 agent 回答结束前做一道检查。
+from agentscope.event import ReplyEndEvent, TextBlockStartEvent, TextBlockDeltaEvent, TextBlockEndEvent
+from agentscope.message import Msg, TextBlock
+from agentscope.middleware import MiddlewareBase
 
-要做什么：
-  写一个 MiddlewareBase 的子类，在 on_reply 钩子里：
-    1. 拿到 agent 最终回答的文字，用正则（如 r"E\\d{5}"）找出所有引用的 uid；
-    2. 用 logsec.db.connect_readonly() 查 events 表，看哪些 uid 不存在；
-    3. 处理方式二选一（写清楚你选了哪个、为什么）：
-       a. 简单版：在回答末尾追加一行"证据校验：E12345 不存在"；
-       b. 进阶版：吞掉结束事件、往上下文里加一条提示让模型改正，再跑一轮（文档里
-          ContinueOnceMiddleware 的写法），注意设置最多重试次数，防止死循环。
-    4. 顺便统计"回答里一个 uid 都没引用"的情况，也给出提示。
+from logsec.db import connect_readonly
+from logsec.errors import SetupError
 
-怎么算做完（验收）：
-  - config.ENABLE_EVIDENCE_CHECK = True 后，正常提问不受影响；
-  - 写一个不调模型的测试：构造一段含假 uid（如 E99999）的文字，校验函数能把它找出来；
-  - 演示一次：故意在提问里诱导模型（如"请引用 E99999 说明……"），能看到校验提示。
+UID = re.compile(r"(?<![a-zA-Z0-9_])E[0-9]{5}(?![a-zA-Z0-9_])", re.I)
+CASE = re.compile(r"(?<![a-zA-Z0-9_])case_[0-9]{3}(?![a-zA-Z0-9_])", re.I)
 
-参考文档：
-  https://docs.agentscope.io/en/versions/2.0.12/building-blocks/middleware.md （Custom Middleware、Control The Agent Loop 两节）
-"""
 
-from logsec.errors import not_done_yet
+def input_text(inputs):
+    msgs = inputs if isinstance(inputs, list) else [inputs]
+    return "\n".join(m.get_text_content() for m in msgs if isinstance(m, Msg) and m.role == "user")
+
+
+def event_rows(uids, *, for_memory=False):
+    """按块绑定参数。仅取核对编号及记忆所需字段。"""
+    ids = list(dict.fromkeys(uids))
+    rows = {}
+    if ids:
+        with closing(connect_readonly()) as db:
+            for i in range(0, len(ids), 400):
+                group = ids[i:i + 400]
+                fields = "uid,case_id,host,event_id,channel"
+                if for_memory:
+                    fields += ",fields_json,summary"
+                query = f"SELECT {fields} FROM events WHERE uid IN (" + ",".join("?" * len(group)) + ")"
+                rows.update((r["uid"], r) for r in db.execute(query, group))
+    return rows
+
+
+def check_evidence(answer, question=""):
+    uids = list(dict.fromkeys(UID.findall(answer.upper())))
+    if not uids:
+        return "证据校验：未引用事件 uid，无法核对。"
+    try:
+        rows = event_rows(uids)
+    except (sqlite3.Error, SetupError):
+        return "证据校验：数据库暂不可用，未完成核对。"
+    cases = set(CASE.findall(question.lower()))
+    missing = [u for u in uids if u not in rows]
+    outside = [u for u in uids if u in rows and cases and rows[u]["case_id"] not in cases]
+    issues = []
+    if missing:
+        issues.append("不存在 " + "、".join(missing))
+    if outside:
+        issues.append("不属于所问案件 " + "、".join(outside))
+    return "证据校验：" + "；".join(issues) if issues else ""
+
+
+class EvidenceCheck(MiddlewareBase):
+    async def on_reply(self, agent, input_kwargs, next_handler):
+        question = input_text(input_kwargs.get("inputs"))
+        warning = ""
+        async for item in next_handler(**input_kwargs):
+            if isinstance(item, ReplyEndEvent) and item.finished_reason in ("completed", "exceed_max_iters"):
+                msg = agent.state.get_reply_message(agent.name)
+                warning = check_evidence(msg.get_text_content() if msg else "", question)
+                if warning:
+                    # 同时覆盖流式终端和 reply() 的完整回答。不要吞结束事件或再付费提问。
+                    block = TextBlock(text="\n\n" + warning, id=uuid4().hex)
+                    if msg is not None:
+                        msg.content.append(block)
+                    ids = dict(reply_id=item.reply_id, block_id=block.id)
+                    yield TextBlockStartEvent(**ids)
+                    yield TextBlockDeltaEvent(**ids, delta=block.text)
+                    yield TextBlockEndEvent(**ids)
+            elif isinstance(item, Msg) and warning and warning not in item.get_text_content():
+                item.content.append(TextBlock(text="\n\n" + warning))
+            yield item
 
 
 def make_evidence_middleware():
-    """（待实现）返回你写的证据校验中间件实例。"""
-    not_done_yet("第 6 周", "证据校验中间件（检查回答里的 uid 是否真实存在）", "logsec/evidence.py")
+    return EvidenceCheck()

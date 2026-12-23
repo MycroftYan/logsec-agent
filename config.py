@@ -39,7 +39,7 @@ MAX_FIELD_CHARS = 300  # 单个字段值最长多少字符（太长就截断）
 # ---------------------------------------------------------------------------
 ENABLE_EXTRA_TOOLS = True          # 额外只读工具：时间窗上下文 / 分组统计 / ATT&CK 说明 -> logsec/tools_week3.py
 ENABLE_ANSWER_FORMAT = True        # 要求输出固定格式"战术判断 + 置信度 + 证据 uid" -> logsec/prompts.py
-ENABLE_CONTEXT_MANAGEMENT = False  # 第 4 周：ContextConfig 自动压缩 + 工具结果截断  -> logsec/context.py
-ENABLE_MEMORY = False              # 第 5 周：AgenticMemoryMiddleware 长期记忆       -> logsec/memory.py
-ENABLE_EVIDENCE_CHECK = False      # 第 6 周：检查回答里引用的 uid 是否真实存在       -> logsec/evidence.py
-ENABLE_FANCY_UI = False            # 第 6 周：网页界面 / 全屏界面 / 调用轨迹展示      -> logsec/ui.py
+ENABLE_CONTEXT_MANAGEMENT = True   # 第 4 周：ContextConfig 自动压缩 + 工具结果截断  -> logsec/context.py
+ENABLE_MEMORY = True               # 第 5 周：AgenticMemoryMiddleware 长期记忆       -> logsec/memory.py
+ENABLE_EVIDENCE_CHECK = True       # 第 6 周：检查回答里引用的 uid 是否真实存在       -> logsec/evidence.py
+ENABLE_FANCY_UI = True             # 第 6 周：网页界面 / 全屏界面 / 调用轨迹展示      -> logsec/ui.py
