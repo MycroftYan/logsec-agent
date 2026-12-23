@@ -35,11 +35,10 @@ MAX_CASES = 30         # 一次最多列出多少个案件
 MAX_FIELD_CHARS = 300  # 单个字段值最长多少字符（太长就截断）
 
 # ---------------------------------------------------------------------------
-# 后续周的功能开关（默认全部关闭）
-# 打开前先去对应文件把功能写完，详见 README 的"按周待办"。
+# 功能开关：已实现的功能设为 True；尚未实现的保持 False（打开会报"尚未实现"）。
 # ---------------------------------------------------------------------------
-ENABLE_EXTRA_TOOLS = False         # 第 3 周：时间窗上下文 / 统计 / ATT&CK 说明工具  -> logsec/tools_week3.py
-ENABLE_ANSWER_FORMAT = False       # 第 3 周：要求输出"战术判断 + 证据 uid"固定格式 -> logsec/prompts.py
+ENABLE_EXTRA_TOOLS = True          # 额外只读工具：时间窗上下文 / 分组统计 / ATT&CK 说明 -> logsec/tools_week3.py
+ENABLE_ANSWER_FORMAT = True        # 要求输出固定格式"战术判断 + 置信度 + 证据 uid" -> logsec/prompts.py
 ENABLE_CONTEXT_MANAGEMENT = False  # 第 4 周：ContextConfig 自动压缩 + 工具结果截断  -> logsec/context.py
 ENABLE_MEMORY = False              # 第 5 周：AgenticMemoryMiddleware 长期记忆       -> logsec/memory.py
 ENABLE_EVIDENCE_CHECK = False      # 第 6 周：检查回答里引用的 uid 是否真实存在       -> logsec/evidence.py

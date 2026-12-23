@@ -1,7 +1,6 @@
 """系统提示词：告诉模型"你是谁、该怎么干活、有什么规矩"。"""
 
 import config
-from logsec.errors import not_done_yet
 
 SYSTEM_PROMPT = """你是一名日志安全分析员，负责根据日志数据库回答安全问题。
 
@@ -23,20 +22,25 @@ SYSTEM_PROMPT = """你是一名日志安全分析员，负责根据日志数据�
 
 
 def answer_format_prompt() -> str:
-    """【第 3 周 · 同学 C】（待实现）要求模型按固定格式输出"战术判断 + 证据 uid"。
+    """要求模型按固定格式输出"战术判断 + 置信度 + 证据 uid"。
 
-    要做什么：
-      写一段追加到系统提示词后面的要求，让模型分析案件时固定输出类似：
-        战术判断：<ATT&CK 战术英文名，从 8 个战术里选一个>
-        置信度：高 / 中 / 低
-        证据：<uid 列表，每个 uid 后一句话说明>
-      这样第 7 周的评测脚本就能用正则把"战术判断"抽出来和标准答案比。
-    怎么算做完：
-      config.ENABLE_ANSWER_FORMAT = True 后，ask.py 分析 3 个不同案件，输出都符合格式。
-    进阶（可选）：用 AgentScope 的结构化输出（structured_schema）代替"靠提示词约束格式"：
-      https://docs.agentscope.io/en/versions/2.0.12/building-blocks/agent/run-agent.md （Structured Output 一节）
+    追加在系统提示词后面使用：第 7 周的评测脚本可以用正则从回答里抽出
+    "战术判断" 与标准答案比较，所以三个字段标题和 8 个英文战术名都必须逐字照抄。
     """
-    not_done_yet("第 3 周", "固定回答格式（战术判断 + 证据 uid）", "logsec/prompts.py 的 answer_format_prompt()")
+    return """当问题要求分析案件、判断它最可能属于哪一种 ATT&CK 战术（例如"请分析案件 case_xxx，判断它最可能属于哪一种 ATT&CK 战术"）时，最终回答必须严格按下面的固定格式输出，三个字段各占一行，标题文字不要改写，不要写成表格，也不要漏掉任何一行：
+
+战术判断：<从下面 8 个英文战术名中选一个，逐字照抄，不要翻译成中文>
+置信度：<高 / 中 / 低>
+证据：<事件 uid 列表，每个 uid 后用一句话说明它为什么支持这个判断>
+
+8 个可选战术（只能从里面选一个；如果证据不足，战术判断写"无法确定"）：
+Command and Control、Credential Access、Defense Evasion、Discovery、Execution、Lateral Movement、Persistence、Privilege Escalation
+
+置信度标准：高 = 多条直接证据互相印证；中 = 有较强线索但缺少关键环节；低 = 只有间接或薄弱线索。
+证据要求：只写工具真实返回过的 uid，格式如 E02100，至少 1 条；每条证据后面用一句话说明它支持判断的理由，不许编造 uid。
+在"证据"之后可以另起一段写"补充说明：..."，但"战术判断 / 置信度 / 证据"三行必须排在最前面。
+
+如果问题不是判断案件战术（例如只问"有几条登录成功""哪个 IP 最活跃"），按普通回答规矩作答即可，不需要套用上面的战术格式。"""
 
 
 def build_system_prompt() -> str:

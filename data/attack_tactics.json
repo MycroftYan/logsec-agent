@@ -1,0 +1,227 @@
+{
+  "description": "8 种 ATT&CK 企业战术的中文说明、常见技术、典型日志迹象与常见误报。供工具 lookup_tactic 查询通用知识，不含任何具体案件的标准答案。",
+  "source": "ATT&CK Enterprise Tactics (https://attack.mitre.org/tactics/enterprise/)",
+  "tactics": [
+    {
+      "id": "TA0002",
+      "name": "Execution",
+      "name_zh": "执行",
+      "aliases": ["命令执行", "代码执行"],
+      "description": "攻击者在目标主机上运行恶意代码或命令。执行本身不解决如何进入的问题，但它是投放载荷、继续后续动作的必经环节。",
+      "common_techniques": [
+        "命令行与脚本执行（cmd.exe、PowerShell、wscript、mshta、regsvr32）",
+        "通过计划任务、服务、WMI/WMIC 执行命令",
+        "用户执行（钓鱼附件、宏文档、快捷方式）",
+        "进程注入或内存加载后的载荷执行"
+      ],
+      "log_signs": [
+        "Sysmon 1 / Security 4688 进程创建：出现 powershell -enc、-w hidden、IEX/Invoke-WebRequest、FromBase64String 等可疑命令行",
+        "父进程异常：winword.exe / excel.exe / wscript.exe 直接拉起 powershell.exe 或 cmd.exe",
+        "Sysmon 3 网络连接：刚创建出来的脚本解释器直接连接外部 IP",
+        "PowerShell 4104 脚本块日志中出现下载、解码、执行类代码",
+        "4697 / 4698 / 7045 出现计划任务或服务创建并立即执行"
+      ],
+      "common_false_positives": [
+        "管理员日常维护脚本、批量运维工具",
+        "软件安装/更新程序调用 PowerShell 或 msiexec",
+        "计划任务与系统服务本身正常触发",
+        "EDR/IT 自动化平台的合规脚本"
+      ]
+    },
+    {
+      "id": "TA0003",
+      "name": "Persistence",
+      "name_zh": "持久化",
+      "aliases": ["权限维持", "驻留"],
+      "description": "攻击者在初始访问后保持对目标的访问，即使重启、改密或清除部分痕迹后仍能回来。",
+      "common_techniques": [
+        "注册表 Run / RunOnce / Winlogon 启动项",
+        "创建计划任务或系统服务",
+        "启动文件夹、快捷方式、登录脚本",
+        "创建或启用账户（4720/4722），加入管理员组（4732）",
+        "WMI 事件订阅、Web shell、后门程序"
+      ],
+      "log_signs": [
+        "Sysmon 12 / 13 修改 Run、RunOnce、Winlogon、AppInit 等自启动相关注册表键",
+        "4698 / 4699 / 4702 计划任务创建、启用、修改；Sysmon 1 中 schtasks.exe 创建异常任务",
+        "4697 / 7045 安装服务，尤其是服务二进制位于用户目录或临时目录",
+        "4720 创建用户、4722 启用账户、4732 加入本地管理员组",
+        "Sysmon 11 在启动目录或用户目录写入可执行文件/快捷方式"
+      ],
+      "common_false_positives": [
+        "合法软件安装器创建服务、计划任务与启动项",
+        "系统更新、补丁流程触发的服务/计划任务变更",
+        "IT 运维脚本创建的计划任务与本地账户",
+        "临时管理员为排障加入管理组（应有变更记录）"
+      ]
+    },
+    {
+      "id": "TA0004",
+      "name": "Privilege Escalation",
+      "name_zh": "权限提升",
+      "aliases": ["提权", "越权"],
+      "description": "攻击者从普通用户或低权限进程提升到管理员、SYSTEM 或域管理级别，以获得更多操作能力。",
+      "common_techniques": [
+        "UAC 绕过与令牌窃取/模拟",
+        "滥用服务、命名管道、注册表权限配置错误",
+        "AlwaysInstallElevated 等策略配置滥用",
+        "利用高权限进程（如 lsass.exe、winlogon.exe）实施进程访问或注入",
+        "利用计划任务、服务以 SYSTEM 权限执行载荷"
+      ],
+      "log_signs": [
+        "4672 特权登录：普通账户被授予 SeDebugPrivilege 等特权",
+        "Sysmon 10 进程访问高权限进程（lsass.exe、winlogon.exe、services.exe），GrantedAccess 含 0x1010、0x1410、0x1fffff 等",
+        "Sysmon 8 创建远程线程，把代码注入高权限进程",
+        "7045 / 4697 新建服务并以 SYSTEM 运行可疑二进制",
+        "Sysmon 17 / 18 命名管道连接异常（pipex、lsarpc 等）",
+        "4673 / 4674 特权服务被调用或对象权限被滥用"
+      ],
+      "common_false_positives": [
+        "安装程序、更新程序以 SYSTEM 权限运行",
+        "管理员运行系统管理工具（psexec、procdump 排障）",
+        "备份、监控、EDR 代理读取高权限进程内存",
+        "服务自身的正常权限提升与重启"
+      ]
+    },
+    {
+      "id": "TA0005",
+      "name": "Defense Evasion",
+      "name_zh": "防御规避",
+      "aliases": ["规避", "免杀", "反检测"],
+      "description": "攻击者采取手段避免被检测、隐藏痕迹或削弱安全防护，例如清日志、混淆脚本、禁用安全软件。",
+      "common_techniques": [
+        "清除安全日志或禁用审计（Security 1102、System 104）",
+        "脚本混淆、编码、白名单程序侧加载（rundll32、regsvr32、mshta）",
+        "进程注入、进程空洞、父进程伪造",
+        "修改时间戳、伪装合法进程名或路径",
+        "禁用/停止杀毒与日志服务、修改 Defender 配置",
+        "删除文件或卷影副本掩盖痕迹"
+      ],
+      "log_signs": [
+        "Security 1102 安全日志被清除；System 104 日志被清除",
+        "Sysmon 1 出现可疑 LOLBin 参数（rundll32 javascript:、regsvr32 /s /n /u /i:http、mshta http）",
+        "Sysmon 8 远程线程创建、Sysmon 10 对 lsass.exe 的异常访问",
+        "Sysmon 12 / 13 写入 DisableAntiSpyware、DisableRealtimeMonitoring 等防御相关注册表",
+        "PowerShell 4104 出现 Base64 编码命令、下载后直接执行",
+        "服务停止/删除（7036、7040）、安全工具进程被异常结束"
+      ],
+      "common_false_positives": [
+        "系统日志轮转/归档清理（通常有明确运维记录）",
+        "IT 运维重启或临时关闭安全/日志服务",
+        "软件安装/卸载修改安全配置与注册表",
+        "合法管理脚本使用编码参数（但应能解释来源）"
+      ]
+    },
+    {
+      "id": "TA0006",
+      "name": "Credential Access",
+      "name_zh": "凭据访问",
+      "aliases": ["凭据窃取", "凭据窃取与访问", "凭证访问"],
+      "description": "攻击者窃取账户名、密码、哈希、票据等凭据，以便横向移动或提升权限。",
+      "common_techniques": [
+        "LSASS 内存转储（Mimikatz、procdump、任务管理器转储）",
+        "导出 SAM / SECURITY 注册表配置单元",
+        "Kerberoasting（请求服务票据并离线破解）",
+        "DCSync（滥用目录复制权限导出域凭据）",
+        "密码喷洒、暴力破解、凭据枚举",
+        "浏览器/凭据管理器/配置文件中的明文凭据窃取"
+      ],
+      "log_signs": [
+        "Sysmon 10 进程访问 lsass.exe（GrantedAccess 0x1010、0x1410、0x1fffff 等）；Sysmon 1 出现 mimikatz、procdump -ma lsass 风格命令行",
+        "Sysmon 11 生成 .dmp 转储文件（如 lsass.dmp）",
+        "Security 4769 大量 Kerberos 服务票据请求，加密类型 0x17（RC4）且服务名异常",
+        "Security 4662 目录服务对象访问含复制权限（DCSync 迹象）",
+        "Security 4625 集中失败登录；4648 使用显式凭据登录",
+        "Linux sshd 日志中 Failed password / Invalid user 集中来自少数 IP"
+      ],
+      "common_false_positives": [
+        "杀毒、EDR、备份、监控软件扫描或读取 lsass 内存",
+        "管理员用 procdump/任务管理器做故障排查",
+        "正常 Kerberos 服务票据请求（需结合频率与加密类型判断）",
+        "用户输错密码、自动化脚本使用过期凭据"
+      ]
+    },
+    {
+      "id": "TA0007",
+      "name": "Discovery",
+      "name_zh": "发现",
+      "aliases": ["信息发现", "侦察", "内部侦察"],
+      "description": "攻击者探测目标环境，了解账户、主机、网络、域、安全软件等信息，为后续决策提供依据。",
+      "common_techniques": [
+        "本地账户、用户组、域信任枚举（net user/group、whoami、nltest）",
+        "系统与服务信息查询（systeminfo、tasklist、sc query）",
+        "网络共享、端口、ARP/路由探查",
+        "目录服务查询与权限枚举（BloodHound/SharpHound 风格）",
+        "文件、目录、浏览器历史与配置发现"
+      ],
+      "log_signs": [
+        "Sysmon 1 短时间出现大量 whoami、net、nltest、nslookup、systeminfo、tasklist、ipconfig 命令",
+        "Sysmon 3 对多个主机/端口发起短时连接（端口扫描特征）",
+        "Security 4662 / 5136 目录服务对象查询，或 5145 访问 IPC$ 下的 samr / lsarpc / srvsvc",
+        "Sysmon 18 命名管道连接（如 samr、lsarpc、srvsvc）",
+        "域控日志中同一账户在短时间内大量查询用户/组/计算机对象"
+      ],
+      "common_false_positives": [
+        "资产盘点、漏洞扫描器、监控探针",
+        "管理员日常排障与批量查询脚本",
+        "登录脚本、域控正常的目录查询",
+        "软件资产管理工具收集主机信息"
+      ]
+    },
+    {
+      "id": "TA0008",
+      "name": "Lateral Movement",
+      "name_zh": "横向移动",
+      "aliases": ["横向渗透", "内网移动"],
+      "description": "攻击者从一台已控制的主机移动到网络中的其他主机或共享资源，扩大控制范围。",
+      "common_techniques": [
+        "远程服务/计划任务（PsExec、SCM、WMIC、WinRM、PowerShell Remoting）",
+        "RDP 远程桌面登录",
+        "SMB/Admin$/C$/IPC$ 共享访问与文件拷贝",
+        "凭据复用（Pass the Hash、Pass the Ticket）",
+        "远程注册表、DCOM 执行"
+      ],
+      "log_signs": [
+        "4624 登录类型 3（网络）或 10（远程桌面）来自内网 IP，尤其是 Administrator 或机器账户",
+        "4648 使用显式凭据登录远程主机",
+        "5140 / 5145 访问 ADMIN$、C$、IPC$，或 IPC$ 下的 samr / lsarpc / srvsvc",
+        "Sysmon 3 内网 445 / 3389 / 5985 / 5986 连接；Sysmon 18 命名管道 atsvc、psexesvc 等",
+        "7045 / 4697 在目标主机创建服务并指向 UNC 路径或临时目录",
+        "同一账户短时间内登录多台主机（横向扩散特征）"
+      ],
+      "common_false_positives": [
+        "管理员远程维护、批量下发脚本",
+        "域管的正常远程管理活动",
+        "业务应用访问文件共享、监控/备份走 SMB",
+        "远程桌面跳板机的正常使用"
+      ]
+    },
+    {
+      "id": "TA0011",
+      "name": "Command and Control",
+      "name_zh": "命令与控制",
+      "aliases": ["C2", "C&C", "命令控制"],
+      "description": "攻击者通过受控主机与外部控制服务器通信，下发指令、回传数据或保持远程控制。",
+      "common_techniques": [
+        "HTTP / HTTPS / WebSocket 伪装成正常流量",
+        "DNS 隧道、ICMP 隧道",
+        "远程访问工具（Cobalt Strike、Meterpreter、Sliver 等）",
+        "域前置、CDN 隐藏真实 C2",
+        "SOCKS 代理与端口转发"
+      ],
+      "log_signs": [
+        "Sysmon 3 可疑进程（powershell.exe、rundll32.exe、regsvr32.exe）连接陌生外网 IP/域名",
+        "固定时间间隔、重复出现的周期性连接（beacon 特征）",
+        "Sysmon 22 DNS 查询：长随机子域、高频查询同一陌生域名",
+        "可疑 User-Agent、非标准端口上的 TLS/HTTP 流量",
+        "上下行流量比例异常（大量数据外发）或夜间持续联外"
+      ],
+      "common_false_positives": [
+        "正常软件自动更新、遥测与云同步",
+        "VPN、代理软件、开发调试工具连接外部服务",
+        "远程办公工具与 CDN 流量",
+        "监控探针、安全软件的云端上报"
+      ]
+    }
+  ]
+}
