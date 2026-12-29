@@ -18,6 +18,7 @@ from agentscope.tool import Toolkit
 from dotenv import dotenv_values, load_dotenv
 
 import config
+from logsec.compat import CompatDeepSeekChatFormatter
 from logsec.errors import SetupError
 from logsec.prompts import build_system_prompt
 from logsec.tools import build_tools
@@ -56,6 +57,24 @@ def load_base_url(cli_url: str | None = None) -> str | None:
     return url.rstrip("/") if url else None
 
 
+def load_thinking(cli_value: str | bool | None = None) -> bool | None:
+    """读取是否开启模型思考模式（关闭思考可显著减少输出 token 和等待时间）。
+
+    优先级：命令行 --thinking on/off > 环境变量 DEEPSEEK_THINKING > .env 文件。
+    未配置或为 auto 时返回 None，表示沿用模型默认行为。
+    """
+    if cli_value is not None and str(cli_value).strip():
+        raw = str(cli_value).strip().lower()
+    else:
+        load_dotenv(config.ENV_FILE)
+        raw = os.getenv(config.THINKING_ENV, "").strip().lower()
+    if raw in ("1", "on", "true", "yes", "enabled"):
+        return True
+    if raw in ("0", "off", "false", "no", "disabled"):
+        return False
+    return None
+
+
 def key_source(cli_key: str | None = None) -> str:
     """key 是从哪来的（只用于打印提示，不返回 key 本身）。
 
@@ -77,6 +96,7 @@ def build_model(
     api_key: str | None = None,
     model_name: str | None = None,
     base_url: str | None = None,
+    thinking: str | bool | None = None,
 ) -> DeepSeekChatModel:
     url = load_base_url(base_url)
     key = load_api_key(api_key)
@@ -85,9 +105,17 @@ def build_model(
         if url
         else DeepSeekCredential(api_key=key)
     )
+    thinking_enabled = load_thinking(thinking)
+    parameters = (
+        DeepSeekChatModel.Parameters(thinking_enable=thinking_enabled)
+        if thinking_enabled is not None
+        else None
+    )
     return DeepSeekChatModel(
         credential=credential,
         model=model_name or config.MODEL_NAME,
+        parameters=parameters,
+        formatter=CompatDeepSeekChatFormatter() if url else None,
     )
 
 
@@ -96,14 +124,16 @@ def build_agent(
     model_name: str | None = None,
     max_iters: int | None = None,
     base_url: str | None = None,
+    thinking: str | bool | None = None,
 ) -> Agent:
     """组装 agent。config.py 里的开关决定要不要加上后面几周的组件。
 
-    四个参数都是为了临时覆盖 config.py 里的默认值（换 key、换模型、调循环上限、换接口地址）：
+    五个参数都是为了临时覆盖 config.py 里的默认值（换 key、换模型、调循环上限、换接口地址、开关思考）：
       api_key      命令行传入的 API key，None 表示按环境变量 / .env 读
       model_name   模型名，None 表示用 config.MODEL_NAME
       max_iters    ReAct 最多循环几轮，None 表示用 config.MAX_ITERS
       base_url     命令行传入的 API 地址，None 表示按环境变量 / .env 读，都没有则用官方地址
+      thinking     "on" / "off" / "auto"（或 True/False/None），None 表示按环境变量 / .env 读
     """
     if not config.DB_PATH.exists():
         raise SetupError("找不到数据库 data/logsec.db，请先运行：python scripts/build_db.py")
@@ -111,7 +141,7 @@ def build_agent(
     middlewares = []
     tools = build_tools()
     state = memory = monitor = None
-    model = build_model(api_key, model_name, base_url)
+    model = build_model(api_key, model_name, base_url, thinking)
     if config.ENABLE_MEMORY:  # 第 5 周
         from logsec.memory import make_memory_middleware
         memory = make_memory_middleware()

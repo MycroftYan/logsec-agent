@@ -26,6 +26,7 @@ ENV_FILE = PROJECT_DIR / ".env"
 MODEL_NAME = "deepseek-flash"  # 另一个可选：deepseek-v4-pro（更强、更贵）
 API_KEY_ENV = "DEEPSEEK_API_KEY"
 API_BASE_URL_ENV = "DEEPSEEK_BASE_URL"  # 可选：第三方平台/中转 API 地址；留空则用 DeepSeek 官方地址
+THINKING_ENV = "DEEPSEEK_THINKING"      # 可选：思考模式 on / off / auto（关闭可明显加快回答、减少 token）
 MAX_ITERS = 10  # ReAct 最多循环几轮（想一次 + 调一次工具 = 一轮）
 
 # ---------------------------------------------------------------------------

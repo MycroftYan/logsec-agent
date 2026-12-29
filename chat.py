@@ -25,8 +25,12 @@ async def chat(
     model_name: str | None = None,
     max_iters: int | None = None,
     base_url: str | None = None,
+    thinking: str | None = None,
 ) -> None:
-    agent = build_agent(api_key=api_key, model_name=model_name, max_iters=max_iters, base_url=base_url)
+    agent = build_agent(
+        api_key=api_key, model_name=model_name, max_iters=max_iters,
+        base_url=base_url, thinking=thinking,
+    )
     print("=" * 64)
     print("日志安全分析 agent · 多轮对话")
     print(f"  模型：{model_name or config.MODEL_NAME}    key 来源：{key_source(api_key)}")
@@ -63,6 +67,12 @@ def main() -> None:
         default=None,
         help="第三方平台/中转 API 的地址（如 https://example.com/v1）；不填则读 DEEPSEEK_BASE_URL，再没有就用 DeepSeek 官方地址",
     )
+    parser.add_argument(
+        "--thinking",
+        choices=("auto", "on", "off"),
+        default=None,
+        help="模型思考模式：off 可明显加快回答、减少 token；auto 为模型默认；也可用环境变量 DEEPSEEK_THINKING",
+    )
     args = parser.parse_args()
 
     try:
@@ -72,6 +82,7 @@ def main() -> None:
                 model_name=args.model,
                 max_iters=args.max_iters,
                 base_url=args.base_url,
+                thinking=args.thinking,
             )
         )
     except KeyboardInterrupt:
