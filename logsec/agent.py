@@ -43,6 +43,19 @@ def load_api_key(cli_key: str | None = None) -> str:
     return key
 
 
+def load_base_url(cli_url: str | None = None) -> str | None:
+    """读取可选的 API 地址（第三方平台/中转用）。
+
+    优先级：命令行参数（--base-url）> 环境变量 DEEPSEEK_BASE_URL > .env 文件。
+    都没配置时返回 None，由 AgentScope 使用默认的 DeepSeek 官方地址 https://api.deepseek.com。
+    """
+    if cli_url and cli_url.strip():
+        return cli_url.strip().rstrip("/")
+    load_dotenv(config.ENV_FILE)
+    url = os.getenv(config.API_BASE_URL_ENV, "").strip()
+    return url.rstrip("/") if url else None
+
+
 def key_source(cli_key: str | None = None) -> str:
     """key 是从哪来的（只用于打印提示，不返回 key 本身）。
 
@@ -60,9 +73,20 @@ def key_source(cli_key: str | None = None) -> str:
     return "没找到（启动时会报错）"
 
 
-def build_model(api_key: str | None = None, model_name: str | None = None) -> DeepSeekChatModel:
+def build_model(
+    api_key: str | None = None,
+    model_name: str | None = None,
+    base_url: str | None = None,
+) -> DeepSeekChatModel:
+    url = load_base_url(base_url)
+    key = load_api_key(api_key)
+    credential = (
+        DeepSeekCredential(api_key=key, base_url=url)
+        if url
+        else DeepSeekCredential(api_key=key)
+    )
     return DeepSeekChatModel(
-        credential=DeepSeekCredential(api_key=load_api_key(api_key)),
+        credential=credential,
         model=model_name or config.MODEL_NAME,
     )
 
@@ -71,13 +95,15 @@ def build_agent(
     api_key: str | None = None,
     model_name: str | None = None,
     max_iters: int | None = None,
+    base_url: str | None = None,
 ) -> Agent:
     """组装 agent。config.py 里的开关决定要不要加上后面几周的组件。
 
-    三个参数都是为了临时覆盖 config.py 里的默认值（主要是换 key、换模型、调循环上限）：
+    四个参数都是为了临时覆盖 config.py 里的默认值（换 key、换模型、调循环上限、换接口地址）：
       api_key      命令行传入的 API key，None 表示按环境变量 / .env 读
       model_name   模型名，None 表示用 config.MODEL_NAME
       max_iters    ReAct 最多循环几轮，None 表示用 config.MAX_ITERS
+      base_url     命令行传入的 API 地址，None 表示按环境变量 / .env 读，都没有则用官方地址
     """
     if not config.DB_PATH.exists():
         raise SetupError("找不到数据库 data/logsec.db，请先运行：python scripts/build_db.py")
@@ -85,7 +111,7 @@ def build_agent(
     middlewares = []
     tools = build_tools()
     state = memory = monitor = None
-    model = build_model(api_key, model_name)
+    model = build_model(api_key, model_name, base_url)
     if config.ENABLE_MEMORY:  # 第 5 周
         from logsec.memory import make_memory_middleware
         memory = make_memory_middleware()

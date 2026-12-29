@@ -4,6 +4,7 @@
 输入 exit 或 quit（或按 Ctrl+D）退出；回答过程中按 Ctrl+C 可以打断当前回答。
 
 API key 可以三种方式给：--api-key 参数 / 环境变量 DEEPSEEK_API_KEY / .env 文件（推荐 .env）。
+第三方平台/中转 API：用 --base-url 或环境变量 / .env 里的 DEEPSEEK_BASE_URL（不填则用 DeepSeek 官方地址）。
 
 参考文档：https://docs.agentscope.io/en/versions/2.0.12/building-blocks/console.md
 """
@@ -15,15 +16,21 @@ import sys
 from agentscope.console import launch_console
 
 import config
-from logsec.agent import build_agent, key_source
+from logsec.agent import build_agent, key_source, load_base_url
 from logsec.errors import NotDoneYet, SetupError
 
 
-async def chat(api_key: str | None = None, model_name: str | None = None, max_iters: int | None = None) -> None:
-    agent = build_agent(api_key=api_key, model_name=model_name, max_iters=max_iters)
+async def chat(
+    api_key: str | None = None,
+    model_name: str | None = None,
+    max_iters: int | None = None,
+    base_url: str | None = None,
+) -> None:
+    agent = build_agent(api_key=api_key, model_name=model_name, max_iters=max_iters, base_url=base_url)
     print("=" * 64)
     print("日志安全分析 agent · 多轮对话")
     print(f"  模型：{model_name or config.MODEL_NAME}    key 来源：{key_source(api_key)}")
+    print(f"  接口：{load_base_url(base_url) or 'DeepSeek 官方（默认 https://api.deepseek.com）'}")
     print("  长期记忆开启，明确说“请记住”才保存核实过的事实。" if config.ENABLE_MEMORY else "  只保留本次对话。")
     print('  示例：case_010 里发生了什么可疑行为？ / case_000 里有没有暴力破解？')
     print("  输入 exit 或 Ctrl+D 退出；回答过程中按 Ctrl+C 可打断当前回答")
@@ -51,11 +58,21 @@ def main() -> None:
     )
     parser.add_argument("--model", default=None, help="临时换模型，默认 deepseek-flash")
     parser.add_argument("--max-iters", type=int, default=None, help="ReAct 最多循环几轮，默认 10")
+    parser.add_argument(
+        "--base-url",
+        default=None,
+        help="第三方平台/中转 API 的地址（如 https://example.com/v1）；不填则读 DEEPSEEK_BASE_URL，再没有就用 DeepSeek 官方地址",
+    )
     args = parser.parse_args()
 
     try:
         asyncio.run(
-            chat(api_key=args.api_key, model_name=args.model, max_iters=args.max_iters)
+            chat(
+                api_key=args.api_key,
+                model_name=args.model,
+                max_iters=args.max_iters,
+                base_url=args.base_url,
+            )
         )
     except KeyboardInterrupt:
         print("\n已退出。")

@@ -5,6 +5,7 @@
 
 加 --quiet 只看最终回答。
 API key 可以三种方式给：--api-key 参数 / 环境变量 DEEPSEEK_API_KEY / .env 文件（推荐 .env）。
+第三方平台/中转 API：用 --base-url 或环境变量 / .env 里的 DEEPSEEK_BASE_URL（不填则用 DeepSeek 官方地址）。
 """
 
 import argparse
@@ -37,8 +38,9 @@ async def ask(
     api_key: str | None = None,
     model_name: str | None = None,
     max_iters: int | None = None,
+    base_url: str | None = None,
 ) -> tuple[dict, Msg]:
-    agent = build_agent(api_key=api_key, model_name=model_name, max_iters=max_iters)
+    agent = build_agent(api_key=api_key, model_name=model_name, max_iters=max_iters, base_url=base_url)
     renderer = ConsoleRenderer(verbosity="quiet" if quiet else "default", max_tool_result_lines=8)
     calls = {}  # 工具调用编号 -> [工具名, 参数文本]
     final = None
@@ -85,6 +87,11 @@ def main() -> None:
         default=None,
         help="ReAct 最多循环几轮，默认 10（config.MAX_ITERS）",
     )
+    parser.add_argument(
+        "--base-url",
+        default=None,
+        help="第三方平台/中转 API 的地址（如 https://example.com/v1）；不填则读 DEEPSEEK_BASE_URL，再没有就用 DeepSeek 官方地址",
+    )
     args = parser.parse_args()
 
     try:
@@ -95,6 +102,7 @@ def main() -> None:
                 api_key=args.api_key,
                 model_name=args.model,
                 max_iters=args.max_iters,
+                base_url=args.base_url,
             )
         )
     except (SetupError, NotDoneYet) as e:
