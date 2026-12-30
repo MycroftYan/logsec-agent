@@ -14,7 +14,7 @@
 
 它做的事：
 
-```text
+```python
 messages = [system, user]
 for step in range(MAX_STEPS):
     resp = POST /chat/completions(messages, tools=SCHEMAS)

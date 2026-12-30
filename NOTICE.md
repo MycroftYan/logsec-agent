@@ -13,4 +13,4 @@
 
 如果对外分发、发表或用于其他项目，请按各数据集仓库的许可要求注明来源。
 
-参考系统的设计来源（只借鉴设计，不复制其代码）：[APT-Hunter](https://github.com/ahmedkhlief/APT-Hunter)（GPL-3.0）、[Ariadne](https://github.com/epsilla-cloud/ariadne)、ZettelForge、[Agent-Kernel](https://github.com/agentscope-ai/agentscope)，详见 `docs/02-系统方案设计_v0.4.md` 第 2 节。
+参考系统的设计来源（只借鉴设计，不复制其代码）：[APT-Hunter](https://github.com/ahmedkhlief/APT-Hunter)（GPL-3.0）、[Ariadne（Crepco，LLM 智能体版）](https://github.com/Crepco/Ariadne) 与 [Ariadne（多源日志溯源版）](https://github.com/SmoothWater330/Ariadne)、[ZettelForge](https://github.com/ThreatRecall/zettelforge)、[Agent-Kernel](https://github.com/ZJU-LLMs/Agent-Kernel)，详见 `docs/02-系统方案设计_v0.4.md` 第 2 节。
